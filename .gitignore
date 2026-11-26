@@ -25,3 +25,8 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Python tooling for docs/srs generator
+.venv/
+.cache/
+__pycache__/
