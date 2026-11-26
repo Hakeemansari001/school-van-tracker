@@ -104,17 +104,17 @@ def chapter9():
               ["TC-19", "Driver starts trip; check notifications feed", "201 trip In Progress; 'Trip Commenced' info notification for all roles", "FR-TRP-01/03"],
               ["TC-20", "Start trip again while active", "200 'Active trip resumed.' — same trip id, no duplicate", "FR-TRP-02"],
               ["TC-21", "Pause→Resume→Complete; foreign driver tries status change", "Transitions 200; endTime set on Completed; foreign driver 403; invalid status 400", "FR-TRP-04/05/06"],
-              ["TC-22", "Three sessions: driver emits fix (GPS or sim); watch parent & admin maps", "van_location_broadcast in both rooms <1 s; Trip.currentLocation updated; Location doc appended", "FR-LOC-02/03/04, NFR-PERF-02"],
+              ["TC-22", "Three sessions: driver emits fix (GPS or sim); watch parent & admin maps", "Broadcast to both rooms <1 s; Trip.currentLocation + Location trail updated", "FR-LOC-02/03/04, NFR-PERF-02"],
               ["TC-23", "Driver POST /api/locations for own and foreign trip", "Own 200 with dual persistence; foreign 403", "FR-LOC-05"],
               ["TC-24", "GET latest/:tripId and history/:tripId after 350+ fixes", "Latest = newest fix; history ascending, exactly ≤300 points", "FR-LOC-06/07"],
               ["TC-25", "Mark Picked Up then Dropped Off then re-mark same day", "One daily record; pickupTime kept; dropoffTime set; Student.status synced; recordedBy stored", "FR-ATT-02/03/04/06"],
               ["TC-26", "Filter attendance by date+status; export CSV", "Correct rows; attendance_<date>.csv downloads with matching content", "FR-ATT-05/08"],
               ["TC-27", "Admin sends warning to role parent; parent & driver feeds; mark read", "Parent sees it, driver does not; feed ≤50 newest-first; isRead persists", "FR-NTF-01…04"],
-              ["TC-28", "Driver POST /trips/:id/sos with reason+coords", "Trip.emergencyAlert persisted; admin danger notification; socket broadcast to admin+trip rooms; admin banner shows data", "FR-SOS-01…04/06"],
+              ["TC-28", "Driver POST /trips/:id/sos with reason+coords", "Alert persisted; admin danger notification; broadcast to admin+trip rooms; banner shown", "FR-SOS-01…04/06"],
               ["TC-29", "Kill socket; trigger SOS via REST; restore socket", "Alert durable (notification+trip); broadcast resumes for later events", "NFR-SAF-02, BR-E1"],
               ["TC-30", "Toggle simulator; observe pipeline", "3.5 s ticks along 12-point path; identical broadcast/persistence as real GPS; source label changes", "FR-SIM-01…04"],
               ["TC-31", "Deny geolocation permission; observe cockpit", "Code-1 message + one-tap simulator offer; app does not crash", "FR-LOC-09, NFR-REL-03"],
-              ["TC-32", "Disconnect parent network 30 s; reconnect", "Auto-reconnect ≤10×2 s; latest REST refresh; marker jumps to current fix; stale label meanwhile", "NFR-REL-02, BR-L4"],
+              ["TC-32", "Disconnect parent network 30 s; reconnect", "Auto-reconnect ≤10×2 s; REST refresh; marker jumps to current fix", "NFR-REL-02, BR-L4"],
               ["TC-33", "Open Reports; export master CSV", "KPIs+charts render; school_van_fleet_report.csv downloads", "FR-RPT-01…04"],
               ["TC-34", "Parent navigates to /admin; unknown URL", "Redirected to own portal; unknown → 404 page", "FR-AUTH-10, FR-PUB-05"],
               ["TC-35", "Logout; edit own profile phone", "Session cleared → /login; profile edit persists and displays", "FR-AUTH-11, FR-SET-04/05"],
@@ -133,8 +133,10 @@ def chapter9():
     ])
 
     h2("9.6 UAT / Viva Demonstration Narrative")
-    p("The acceptance demonstration follows the seeded morning run (Table 2-6) with three browser "
-      "sessions side by side — admin fleet radar, driver cockpit, parent portal:")
+    p("Acceptance follows the seeded morning run (Table 2-6) with three side-by-side browser "
+      "sessions — admin radar, driver cockpit, parent portal:")
+    note("Evaluation highlight: the full demonstration uses zero paid APIs — OSM tiles, browser "
+         "geolocation and the built-in simulator (zero-cost objective, Section 1.2.1).")
     numbers([
         "Login as each role using the one-click tabs (proves FR-AUTH and role guards).",
         "Driver starts the trip; admin and parent see the 'Trip Commenced' notification (FR-TRP-03).",
@@ -144,9 +146,5 @@ def chapter9():
         "Attempt a privacy violation live: parent queries a foreign child id → 403 (NFR-SEC-05).",
         "Driver triggers SOS with reason 'Vehicle breakdown'; admin banner appears with coordinates (FR-SOS).",
         "Admin exports the attendance CSV and the master fleet report (FR-ATT-08, FR-RPT-04).",
-        "Driver ends the trip; history pages update with endTime (FR-TRP-05/10).",
-        "Run `node utils/testApi.js` and show 10/10 passing (L2 exit criterion).",
+        "End the trip (history updates, FR-TRP-05/10); run `node utils/testApi.js` — 10/10 pass.",
     ])
-    note("Evaluation highlight: the entire demonstration runs with zero paid APIs — OpenStreetMap "
-         "tiles, browser geolocation and the built-in simulator — satisfying the project's "
-         "zero-recurring-cost objective (Section 1.2.1).")

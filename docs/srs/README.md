@@ -2,7 +2,7 @@
 
 This folder contains the source of the **Software Requirements Specification** deliverable:
 
-- `../SRS-School-Van-Tracker.pdf` — canonical, paginated **74-page** A4 document (IEEE 830 / ISO 29148 hybrid)
+- `../SRS-School-Van-Tracker.pdf` — canonical, paginated **72-page** A4 document (IEEE 830 / ISO 29148 hybrid)
 - `../SRS-School-Van-Tracker.docx` — editable Word edition (update the TOC field with Ctrl+A → F9 after opening)
 
 ## Structure

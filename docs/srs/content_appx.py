@@ -21,7 +21,7 @@ def appendices():
               ["8", "GET /api/students/:id", "✓", "✓*", "✓ own child", "403 for foreign child (parent)"],
               ["9", "PUT /api/students/:id", "✓ all fields", "✓ status only", "✗", "Driver limited to boarding status"],
               ["10", "DELETE /api/students/:id", "✓", "✗", "✗", "Pulls parent link"],
-              ["11", "GET /api/drivers", "✓", "✗", "", ""],
+              ["11", "GET /api/drivers", "✓", "✗", "✗", ""],
               ["12", "POST /api/drivers", "✓", "✗", "✗", ""],
               ["13", "GET /api/drivers/:id", "✓", "✓ self", "✗", "403 for other drivers"],
               ["14", "PUT /api/drivers/:id", "✓", "✓ self", "✗", ""],
@@ -30,16 +30,16 @@ def appendices():
               ["17", "POST /api/parents", "✓", "✗", "✗", ""],
               ["18", "GET /api/parents/:id", "✓", "✗", "✓ self", "403 for other parents"],
               ["19", "PUT /api/parents/:id", "✓", "✗", "✓ self", ""],
-              ["20", "DELETE /api/parents/:id", "✓", "✗", "", ""],
+              ["20", "DELETE /api/parents/:id", "✓", "✗", "✗", ""],
               ["21", "GET /api/vans", "✓", "✓", "✓", "Read-only fleet info"],
               ["22", "POST /api/vans", "✓", "✗", "✗", ""],
               ["23", "GET /api/vans/:id", "✓", "✓", "✓", ""],
               ["24", "PUT /api/vans/:id", "✓", "✗", "✗", ""],
               ["25", "DELETE /api/vans/:id", "✓", "✗", "✗", ""],
               ["26", "GET /api/routes", "✓", "✓", "✓", ""],
-              ["27", "POST /api/routes", "✓", "✗", "", ""],
+              ["27", "POST /api/routes", "✓", "✗", "✗", ""],
               ["28", "GET /api/routes/:id", "✓", "✓", "✓", ""],
-              ["29", "PUT /api/routes/:id", "✓", "✗", "", ""],
+              ["29", "PUT /api/routes/:id", "✓", "✗", "✗", ""],
               ["30", "DELETE /api/routes/:id", "✓", "✗", "✗", ""],
               ["31", "GET /api/trips", "✓ all", "✓ own", "✓ read", "Filters: status, vanId"],
               ["32", "GET /api/trips/:id", "✓", "✓", "✓ read", "Populated van/driver/route"],
@@ -167,8 +167,8 @@ def appendices():
           ["Role", "Name", "Email", "Password", "Notes"],
           [
               ["admin", "Sir Ghulam Mustafa Mahar", "admin@schoolvan.edu", "Admin@123", "Transport desk"],
-              ["driver", "Ustad Abdul Rasheed Chachar", "driver.robert@schoolvan.edu", "Driver@123", "Licence DL-GHK-88912; +92 301 9876543; van GS-2024-GHOTKI"],
-              ["driver", "Muhammad Tariq Kalwar", "tariq.m@schoolvan.edu", "Driver@123", "Licence DL-GHK-77210; van GS-2024-ADILPUR"],
+              ["driver", "Ustad Abdul Rasheed Chachar", "driver.robert@schoolvan.edu", "Driver@123", "DL-GHK-88912 · +92 301 9876543 · GS-2024-GHOTKI"],
+              ["driver", "Muhammad Tariq Kalwar", "tariq.m@schoolvan.edu", "Driver@123", "DL-GHK-77210 · GS-2024-ADILPUR"],
               ["parent", "Sardar Ali Nawaz Mahar", "parent.sarah@gmail.com", "Parent@123", "Children: Ali Raza, Fatima, Zainab (3)"],
               ["parent", "Dr. Shahmeer Ahmed Jamro", "elena.rostova@gmail.com", "Parent@123", "Children: Bilal, Zoya, Hamza (3)"],
               ["parent", "Wadero Bashir Ahmed Soomro", "m.chang@outlook.com", "Parent@123", "Children: Daniyal, Sara, Umair (3)"],
@@ -192,9 +192,8 @@ def appendices():
               ["6", "Adilpur Main Bazaar & Bus Stop", "27.9383133, 69.3190425", "07:55 AM", "Sara Soomro, Umair Soomro"],
           ],
           widths=[0.05, 0.30, 0.21, 0.12, 0.32], font=8.0)
-    p("School anchor: Jeejal Aman Public Higher Secondary School (Bhittai Abad Ghotki), 27.84176, "
-      "69.268575. *Ayan Ali Mahar appears in the route stop list; the student collection seeds nine "
-      "records STU-JAP-001…009 as below.")
+    p("School anchor: Jeejal Aman School (Bhittai Abad Ghotki), 27.84176, 69.268575. *Ayan Ali Mahar "
+      "is listed at the stop; the student collection seeds nine records STU-JAP-001…009:")
     table("Table D-4 — Seeded students",
           ["Code", "Name", "Class/Sec", "Stop", "Parent", "Initial status"],
           [
@@ -208,7 +207,7 @@ def appendices():
               ["STU-JAP-008", "Sara Soomro", "Grade 8 / B", "6", "Wadero Bashir Soomro", "Waiting for Pickup"],
               ["STU-JAP-009", "Umair Soomro", "Grade 3 / A", "6", "Wadero Bashir Soomro", "Waiting for Pickup"],
           ],
-          widths=[0.15, 0.22, 0.14, 0.07, 0.24, 0.18], font=8.0)
+          widths=[0.15, 0.22, 0.14, 0.07, 0.24, 0.18], font=7.8)
     p("Seeded active trip: van GS-2024-GHOTKI, driver Abdul Rasheed, status In Progress, started "
       "20 minutes before seeding, current location near Stop 3 (27.8740, 69.2925) at 42 km/h, "
       "heading 40°, accuracy 5 m; sample attendance marks Stop-2 students Picked Up (07:23 AM).")
@@ -278,20 +277,15 @@ def appendices():
          '  "success": true,\n'
          '  "data": {\n'
          '    "_id": "<tripObjectId>",\n'
-         '    "vanId":   { "_id": "<vanObjectId>", "registrationNumber": "GS-2024-GHOTKI",\n'
-         '                 "model": "Toyota HiAce Commuter (22 Seater)", "capacity": 22 },\n'
-         '    "driverId":{ "_id": "<driverObjectId>", "name": "Ustad Abdul Rasheed Chachar",\n'
-         '                 "phone": "+92 301 9876543" },\n'
-         '    "routeId": { "_id": "<routeObjectId>",\n'
-         '                 "routeName": "Jeejal Aman School Ghotki to Adilpur Route",\n'
+         '    "vanId":   { "registrationNumber": "GS-2024-GHOTKI", "capacity": 22 },\n'
+         '    "driverId":{ "name": "Ustad Abdul Rasheed Chachar", "phone": "+92 301 9876543" },\n'
+         '    "routeId": { "routeName": "Jeejal Aman School Ghotki to Adilpur Route",\n'
          '                 "pickupPoints": [ { "name": "Stop 1: Bhittai Abad Chowk (Ghotki)",\n'
-         '                                     "lat": 27.8485, "lng": 69.2735,\n'
-         '                                     "time": "07:15 AM", "completed": false } ] },\n'
+         '                                     "lat": 27.8485, "lng": 69.2735, "time": "07:15 AM" } ] },\n'
          '    "status": "In Progress",\n'
          '    "startTime": "2026-11-26T02:00:00.000Z",\n'
          '    "currentLocation": { "lat": 27.8740, "lng": 69.2925, "speed": 42,\n'
-         '                         "heading": 40, "accuracy": 5,\n'
-         '                         "timestamp": "2026-11-26T02:20:05.000Z" },\n'
+         '                         "heading": 40, "accuracy": 5 },\n'
          '    "emergencyAlert": { "isTriggered": false }\n'
          '  }\n'
          '}')

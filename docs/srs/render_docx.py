@@ -84,6 +84,46 @@ def setup_styles(doc):
         st.paragraph_format.keep_with_next = True
 
 
+def new_numbering(doc):
+    """Create a fresh decimal numbering definition so each list restarts at 1."""
+    numbering = doc.part.numbering_part.element
+    abstract_ids = [int(a.get(qn("w:abstractNumId"))) for a in numbering.findall(qn("w:abstractNum"))]
+    num_ids = [int(n.get(qn("w:numId"))) for n in numbering.findall(qn("w:num"))]
+    aid = max(abstract_ids, default=0) + 1
+    nid = max(num_ids, default=0) + 1
+    abstract = OxmlElement("w:abstractNum")
+    abstract.set(qn("w:abstractNumId"), str(aid))
+    lvl = OxmlElement("w:lvl")
+    lvl.set(qn("w:ilvl"), "0")
+    start = OxmlElement("w:start"); start.set(qn("w:val"), "1"); lvl.append(start)
+    fmt = OxmlElement("w:numFmt"); fmt.set(qn("w:val"), "decimal"); lvl.append(fmt)
+    txt = OxmlElement("w:lvlText"); txt.set(qn("w:val"), "%1."); lvl.append(txt)
+    jc = OxmlElement("w:lvlJc"); jc.set(qn("w:val"), "left"); lvl.append(jc)
+    ppr = OxmlElement("w:pPr")
+    ind = OxmlElement("w:ind"); ind.set(qn("w:left"), "720"); ind.set(qn("w:hanging"), "360")
+    ppr.append(ind); lvl.append(ppr)
+    abstract.append(lvl)
+    first_num = numbering.find(qn("w:num"))
+    if first_num is not None:
+        first_num.addprevious(abstract)
+    else:
+        numbering.append(abstract)
+    num = OxmlElement("w:num")
+    num.set(qn("w:numId"), str(nid))
+    an = OxmlElement("w:abstractNumId"); an.set(qn("w:val"), str(aid)); num.append(an)
+    numbering.append(num)
+    return nid
+
+
+def apply_numbering(paragraph, nid):
+    pPr = paragraph._p.get_or_add_pPr()
+    numPr = OxmlElement("w:numPr")
+    ilvl = OxmlElement("w:ilvl"); ilvl.set(qn("w:val"), "0")
+    numId = OxmlElement("w:numId"); numId.set(qn("w:val"), str(nid))
+    numPr.append(ilvl); numPr.append(numId)
+    pPr.append(numPr)
+
+
 def add_field(paragraph, instr):
     r = paragraph.add_run()
     fld1 = OxmlElement("w:fldChar"); fld1.set(qn("w:fldCharType"), "begin")
@@ -246,9 +286,11 @@ def build(blocks, out_path):
                 para.paragraph_format.space_after = Pt(3)
                 add_runs(para, it, size=10.5)
         elif t == "numbers":
+            nid = new_numbering(doc)
             for it in b["items"]:
                 para = doc.add_paragraph(style="List Number")
                 para.paragraph_format.space_after = Pt(3)
+                apply_numbering(para, nid)
                 add_runs(para, it, size=10.5)
         elif t == "table":
             add_table(doc, b)

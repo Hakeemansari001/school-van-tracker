@@ -42,16 +42,16 @@ def inline(text):
 
 
 STYLES = {
-    "body": ParagraphStyle("body", fontName="Helvetica", fontSize=10.2, leading=14.6,
-                           textColor=INK, spaceAfter=6, alignment=TA_LEFT),
+    "body": ParagraphStyle("body", fontName="Helvetica", fontSize=10.2, leading=14.2,
+                           textColor=INK, spaceAfter=5.5, alignment=TA_LEFT),
     "h1": ParagraphStyle("h1", fontName="Helvetica-Bold", fontSize=17, leading=21,
-                         textColor=NAVY, spaceBefore=2, spaceAfter=12),
+                         textColor=NAVY, spaceBefore=2, spaceAfter=12, keepWithNext=True),
     "h2": ParagraphStyle("h2", fontName="Helvetica-Bold", fontSize=12.6, leading=16,
-                         textColor=NAVY, spaceBefore=13, spaceAfter=6),
+                         textColor=NAVY, spaceBefore=13, spaceAfter=6, keepWithNext=True),
     "h3": ParagraphStyle("h3", fontName="Helvetica-Bold", fontSize=10.8, leading=14,
-                         textColor=colors.HexColor("#134e8a"), spaceBefore=10, spaceAfter=4),
-    "bullet": ParagraphStyle("bullet", fontName="Helvetica", fontSize=10.2, leading=14.4,
-                             textColor=INK, spaceAfter=3.5, leftIndent=14, bulletIndent=2),
+                         textColor=colors.HexColor("#134e8a"), spaceBefore=10, spaceAfter=4, keepWithNext=True),
+    "bullet": ParagraphStyle("bullet", fontName="Helvetica", fontSize=10.2, leading=14.0,
+                             textColor=INK, spaceAfter=3.2, leftIndent=14, bulletIndent=2),
     "caption": ParagraphStyle("caption", fontName="Helvetica-Oblique", fontSize=8.8, leading=11.5,
                               textColor=SLATE, alignment=TA_CENTER, spaceBefore=4, spaceAfter=10),
     "tcap": ParagraphStyle("tcap", fontName="Helvetica-Bold", fontSize=8.8, leading=11.5,

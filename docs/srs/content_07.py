@@ -119,7 +119,7 @@ def chapter7():
               ["NFR-LEG-02", "obtain guardian consent at enrolment (school process) before creating a parent-linked student record; the admin form represents this consent.", "process inspection"],
               ["NFR-LEG-03", "display OpenStreetMap attribution on every map and respect the public tile usage policy (no bulk downloading).", "UI inspection"],
               ["NFR-LEG-04", "restrict children's location visibility to their linked guardians and the school admin/driver roles at all times.", "privacy tests"],
-              ["NFR-LEG-05", " honour account deactivation immediately (isActive) as the operational erasure/access-removal mechanism for departing families.", "deactivation test"],
+              ["NFR-LEG-05", "honour account deactivation immediately (isActive) as the operational erasure/access-removal mechanism for departing families.", "deactivation test"],
           ], widths=W)
 
     h2("7.10 Localisation (NFR-LOC)")
