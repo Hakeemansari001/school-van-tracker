@@ -1,0 +1,22 @@
+{
+  "name": "school-van-tracker-system",
+  "version": "1.0.0",
+  "description": "Full-Stack MERN School Van Tracker System (FYP) for Jeejal Aman Public Higher Secondary School, Ghotki to Adilpur Route",
+  "scripts": {
+    "seed": "cd backend && npm run seed",
+    "backend": "cd backend && npm run dev",
+    "frontend": "cd frontend && npm run dev",
+    "test:api": "cd backend && node utils/testApi.js",
+    "build:frontend": "cd frontend && npm run build"
+  },
+  "keywords": [
+    "mern",
+    "gps-tracking",
+    "socketio",
+    "school-van",
+    "ghotki",
+    "adilpur"
+  ],
+  "author": "FYP Final Year Project Team",
+  "license": "ISC"
+}
