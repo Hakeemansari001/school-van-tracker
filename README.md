@@ -2,6 +2,9 @@
 ### Full-Stack MERN Web Application (Final Year Project - FYP)
 **Target Route:** Jeejal Aman Public Higher Secondary School (Bhittai Abad Ghotki) &rarr; Adilpur, Sindh, Pakistan
 
+🌐 **Live Vercel Web App:** [https://frontend-ten-henna-83.vercel.app](https://frontend-ten-henna-83.vercel.app)  
+📦 **GitHub Repository:** [https://github.com/Hakeemansari001/school-van-tracker](https://github.com/Hakeemansari001/school-van-tracker)
+
 ---
 
 ## 📌 Project Overview
