@@ -28,6 +28,13 @@ const runTests = async () => {
   let parentToken = '';
 
   try {
+    // Wait for DB connection
+    console.log('[Test Init]: Waiting for database connection to be ready...');
+    while (mongoose.connection.readyState !== 1) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    console.log(`✓ Database connection established with host: ${mongoose.connection.host}`);
+
     // 1. Health check
     console.log('[Test 1]: Checking API health endpoint...');
     const health = await request('/health');

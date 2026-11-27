@@ -38,7 +38,8 @@ This application is built for **Jeejal Aman Public Higher Secondary School (Bhit
 ## ⚡ Technology Stack
 - **Frontend:** React.js (Vite), Tailwind CSS, React Router DOM, React Leaflet, OpenStreetMap, Recharts, Lucide Icons, Sonner.
 - **Backend:** Node.js, Express.js (MVC Pattern), Socket.IO (Real-Time GPS Telemetry), Mongoose ODM, JWT Authentication, bcryptjs.
-- **Database:** MongoDB (Local or Atlas compatible).
+- **Database:** MongoDB Atlas Cloud Database (`cluster0.vu3a1yr.mongodb.net`) & Local MongoDB compatible.
+- **Cloud Database Status:** 🟢 Active & Seeded with Jeejal Aman School Ghotki &rarr; Adilpur route.
 - **Telemetry:** W3C HTML5 Geolocation API (`navigator.geolocation.watchPosition`) + Built-in Realistic Route Simulator for lab evaluation.
 
 ---
