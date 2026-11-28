@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { Navigation, School, MapPin, Compass, AlertCircle, Play, Pause, RefreshCw } from 'lucide-react';
+import { Navigation, School, MapPin, Compass, AlertCircle, Play, Pause, RefreshCw, Globe, Map as MapIcon } from 'lucide-react';
 
 // Custom DivIcons for crisp styling without Vite asset path issues
 const createVanIcon = (heading = 0) => {
@@ -119,17 +119,19 @@ export const LiveMap = ({
   lastUpdated = "Just now",
   isSimulated = false,
   onToggleSimulation,
-  height = "520px"
+  height = "520px",
+  defaultMapMode = "satellite"
 }) => {
   const [mapCenter, setMapCenter] = useState(vanPosition);
+  const [mapMode, setMapMode] = useState(defaultMapMode);
 
   useEffect(() => {
     setMapCenter(vanPosition);
   }, [vanPosition[0], vanPosition[1]]);
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-slate-100" style={{ height }}>
-      {/* Top Floating Telemetry Overlay */}
+    <div className="relative rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-slate-900" style={{ height }}>
+      {/* Top Floating Telemetry Overlay (Left) */}
       <div className="absolute top-4 left-4 z-20 flex flex-wrap gap-2 pointer-events-auto">
         <div className="bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-xl shadow-md border border-slate-200/80 flex items-center gap-2.5">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -149,10 +151,42 @@ export const LiveMap = ({
         )}
       </div>
 
-      {/* Control Switcher Overlay for Testing / Demo */}
-      {onToggleSimulation && (
-        <div className="absolute top-4 right-4 z-20 pointer-events-auto">
+      {/* Top Floating Controls (Right) - Satellite / Street Switcher & Simulation */}
+      <div className="absolute top-4 right-4 z-20 pointer-events-auto flex flex-col sm:flex-row items-end sm:items-center gap-2">
+        {/* Map Mode Selector */}
+        <div className="bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200/80 flex items-center gap-1">
           <button
+            type="button"
+            onClick={() => setMapMode('satellite')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              mapMode === 'satellite'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+            title="Satellite view: Real earth/terrain imagery with road networks and place names"
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Satellite Mode</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapMode('streets')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              mapMode === 'streets'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+            title="Street Map: Standard OpenStreetMap vector view"
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            <span>Street Map</span>
+          </button>
+        </div>
+
+        {/* Control Switcher Overlay for Testing / Demo */}
+        {onToggleSimulation && (
+          <button
+            type="button"
             onClick={onToggleSimulation}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2 border ${
               isSimulated
@@ -163,35 +197,58 @@ export const LiveMap = ({
             <RefreshCw className="w-3.5 h-3.5" />
             <span>{isSimulated ? 'Switch to Device GPS' : 'Enable Demo GPS Mode'}</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Map Leaflet Container */}
       <MapContainer
         center={vanPosition}
         zoom={14}
+        maxZoom={20}
         scrollWheelZoom={true}
         className="w-full h-full"
       >
         <MapUpdater center={vanPosition} />
         
-        {/* OpenStreetMap Tile Layer */}
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-
-        {/* Route Polyline */}
-        {pathCoordinates && pathCoordinates.length > 0 && (
-          <Polyline
-            positions={pathCoordinates}
-            pathOptions={{
-              color: '#026ac8',
-              weight: 5,
-              opacity: 0.8,
-              dashArray: '2, 8'
-            }}
+        {/* Dynamic Tile Layer (Satellite Hybrid vs OpenStreetMap) */}
+        {mapMode === 'satellite' ? (
+          <TileLayer
+            key="satellite-hybrid"
+            attribution='&copy; Google Maps (Satellite &amp; Road Hybrid)'
+            url="https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
+            subdomains={['mt0', 'mt1', 'mt2', 'mt3']}
+            maxZoom={20}
           />
+        ) : (
+          <TileLayer
+            key="streets-osm"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxZoom={19}
+          />
+        )}
+
+        {/* Route Polyline with high contrast casing */}
+        {pathCoordinates && pathCoordinates.length > 0 && (
+          <>
+            <Polyline
+              positions={pathCoordinates}
+              pathOptions={{
+                color: mapMode === 'satellite' ? '#ffffff' : '#0f172a',
+                weight: mapMode === 'satellite' ? 7 : 6,
+                opacity: mapMode === 'satellite' ? 0.8 : 0.3,
+              }}
+            />
+            <Polyline
+              positions={pathCoordinates}
+              pathOptions={{
+                color: mapMode === 'satellite' ? '#00e5ff' : '#026ac8',
+                weight: 4,
+                opacity: 0.95,
+                dashArray: '3, 6'
+              }}
+            />
+          </>
         )}
 
         {/* Van Marker */}
