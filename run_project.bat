@@ -18,9 +18,11 @@ timeout /t 2 /nobreak >nul
 echo.
 echo =======================================================
 echo  Servers are starting in their respective terminal windows:
-echo  - Frontend Portal: http://localhost:5173
-echo  - Backend API:    http://localhost:5000/api
-echo  - Socket.IO:      ws://localhost:5000
+echo  - PC Browser:        http://localhost:5173
+echo  - Mobile Phone Link: http://192.168.0.112:5173
+echo    (Note: Mobile aur PC aik hi Wi-Fi par hone chahiye)
+echo  - Backend API:       http://localhost:5000/api
+echo  - Socket.IO:         ws://localhost:5000
 echo =======================================================
 echo Press any key to open the web portal in your browser...
 pause >nul

@@ -1,6 +1,8 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+// Dynamically use current hostname so mobile devices accessing via Wi-Fi IP (e.g. 192.168.x.x) connect seamlessly
+const currentHost = typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || `http://${currentHost}:5000`;
 
 let socket = null;
 
