@@ -3,7 +3,8 @@ import axios from 'axios';
 import { DEMO_USERS } from '../services/mockData';
 
 const AuthContext = createContext(null);
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const currentHost = typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost';
+const API_URL = import.meta.env.VITE_API_URL || `http://${currentHost}:5000/api`;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {

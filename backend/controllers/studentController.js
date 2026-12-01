@@ -1,5 +1,83 @@
+import mongoose from 'mongoose';
 import Student from '../models/Student.js';
 import User from '../models/User.js';
+import Van from '../models/Van.js';
+
+const isValidObjectId = (val) => Boolean(val && mongoose.Types.ObjectId.isValid(val));
+
+// Resolve parentId and vanId/routeId cleanly from form inputs
+const resolveStudentRelations = async (body) => {
+  const payload = { ...body };
+
+  // 1. Resolve Parent User
+  if (isValidObjectId(payload.parentId)) {
+    const existingParent = await User.findById(payload.parentId);
+    if (existingParent) {
+      payload.parentName = payload.parentName || existingParent.name;
+      payload.parentPhone = payload.parentPhone || existingParent.phone;
+    } else {
+      delete payload.parentId;
+    }
+  } else {
+    delete payload.parentId;
+  }
+
+  if (!payload.parentId) {
+    let parentUser = null;
+    if (payload.parentPhone) {
+      parentUser = await User.findOne({ role: 'parent', phone: payload.parentPhone.trim() });
+    }
+    if (!parentUser && payload.parentName) {
+      parentUser = await User.findOne({
+        role: 'parent',
+        name: new RegExp(`^${payload.parentName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+      });
+    }
+    if (!parentUser) {
+      const uniqueSuffix = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+      parentUser = await User.create({
+        name: payload.parentName?.trim() || 'Guardian',
+        email: `parent_${uniqueSuffix}@schoolvan.edu`,
+        password: 'Parent@123',
+        phone: payload.parentPhone?.trim() || '+92 300 0000000',
+        role: 'parent',
+        address: payload.pickupAddress || '',
+      });
+    }
+    payload.parentId = parentUser._id;
+    payload.parentName = payload.parentName || parentUser.name;
+    payload.parentPhone = payload.parentPhone || parentUser.phone;
+  }
+
+  // 2. Resolve Van and Route
+  if (!isValidObjectId(payload.vanId)) {
+    delete payload.vanId;
+  }
+  if (!isValidObjectId(payload.routeId)) {
+    delete payload.routeId;
+  }
+
+  if (!payload.vanId && payload.vanPlate) {
+    const vanDoc = await Van.findOne({ registrationNumber: payload.vanPlate.trim() });
+    if (vanDoc) {
+      payload.vanId = vanDoc._id;
+      payload.vanPlate = vanDoc.registrationNumber;
+      if (!payload.routeId && vanDoc.routeId) {
+        payload.routeId = vanDoc.routeId;
+      }
+    }
+  } else if (payload.vanId && (!payload.vanPlate || !payload.routeId)) {
+    const vanDoc = await Van.findById(payload.vanId);
+    if (vanDoc) {
+      payload.vanPlate = payload.vanPlate || vanDoc.registrationNumber;
+      if (!payload.routeId && vanDoc.routeId) {
+        payload.routeId = vanDoc.routeId;
+      }
+    }
+  }
+
+  return payload;
+};
 
 // @desc    Get all students (or filter by van / parent)
 // @route   GET /api/students
@@ -77,14 +155,27 @@ export const getStudentById = async (req, res, next) => {
 // @access  Private (Admin only)
 export const createStudent = async (req, res, next) => {
   try {
-    const student = await Student.create(req.body);
-
-    // Link student to parent User record if parentId provided
-    if (student.parentId) {
-      await User.findByIdAndUpdate(student.parentId, {
-        $addToSet: { linkedStudents: student._id },
+    const existingCode = await Student.findOne({ studentId: req.body.studentId?.trim() });
+    if (existingCode) {
+      return res.status(400).json({
+        success: false,
+        message: `Student ID "${req.body.studentId}" already exists. Please use a unique Student ID.`,
       });
     }
+
+    const payload = await resolveStudentRelations(req.body);
+    const created = await Student.create(payload);
+
+    // Link student to parent User record
+    if (created.parentId) {
+      await User.findByIdAndUpdate(created.parentId, {
+        $addToSet: { linkedStudents: created._id },
+      });
+    }
+
+    const student = await Student.findById(created._id)
+      .populate('vanId', 'registrationNumber model')
+      .populate('routeId', 'routeName');
 
     res.status(201).json({ success: true, data: student });
   } catch (error) {
@@ -113,10 +204,27 @@ export const updateStudent = async (req, res, next) => {
       }
     }
 
-    student = await Student.findByIdAndUpdate(req.params.id, req.body, {
+    const oldParentId = student.parentId?.toString();
+    const updates = await resolveStudentRelations({
+      ...student.toObject(),
+      ...req.body,
+    });
+    delete updates._id;
+    delete updates.__v;
+    delete updates.createdAt;
+    delete updates.updatedAt;
+
+    student = await Student.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
-    });
+    })
+      .populate('vanId', 'registrationNumber model')
+      .populate('routeId', 'routeName');
+
+    if (student.parentId && oldParentId && student.parentId.toString() !== oldParentId) {
+      await User.findByIdAndUpdate(oldParentId, { $pull: { linkedStudents: student._id } });
+      await User.findByIdAndUpdate(student.parentId, { $addToSet: { linkedStudents: student._id } });
+    }
 
     res.status(200).json({ success: true, data: student });
   } catch (error) {
