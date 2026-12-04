@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Plus, Search, Edit2, Trash2, RefreshCw, Cloud, HardDrive
+  Plus, Search, Edit2, Trash2, RefreshCw, Cloud, HardDrive, Upload, RotateCcw
 } from 'lucide-react';
 import { toast } from 'sonner';
 import Badge from '../../components/common/Badge';
@@ -12,6 +12,8 @@ import api from '../../services/api';
 import { DEMO_STUDENTS, DEMO_VANS, DEMO_PARENTS } from '../../services/mockData';
 
 const LOCAL_STUDENTS_KEY = 'school_van_students_v1';
+const DEFAULT_STUDENT_PHOTO =
+  'https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?auto=format&fit=crop&q=80&w=200';
 
 const STATUS_OPTIONS = [
   'Waiting for Pickup',
@@ -34,7 +36,7 @@ const normalizeStudent = (s) => ({
   parentPhone: s.parentPhone || s.parentId?.phone || '+92 300 0000000',
   pickupTimeExpected: s.pickupTimeExpected || '07:20 AM',
   status: s.status || 'Waiting for Pickup',
-  photo: s.photo || 'https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?auto=format&fit=crop&q=80&w=200',
+  photo: s.photo || DEFAULT_STUDENT_PHOTO,
 });
 
 const getStoredLocalStudents = () => {
@@ -87,6 +89,7 @@ export const StudentManagement = () => {
     pickupAddress: '',
     pickupTimeExpected: '07:20 AM',
     status: 'Waiting for Pickup',
+    photo: DEFAULT_STUDENT_PHOTO,
   });
 
   const loadData = useCallback(async () => {
@@ -162,6 +165,7 @@ export const StudentManagement = () => {
       pickupAddress: 'Stop 1: Bhittai Abad Chowk, Ghotki',
       pickupTimeExpected: '07:20 AM',
       status: 'Waiting for Pickup',
+      photo: DEFAULT_STUDENT_PHOTO,
     });
     setIsEditModalOpen(false);
     setIsAddModalOpen(true);
@@ -184,6 +188,7 @@ export const StudentManagement = () => {
       pickupAddress: normalized.pickupAddress || '',
       pickupTimeExpected: normalized.pickupTimeExpected || '07:20 AM',
       status: normalized.status || 'Waiting for Pickup',
+      photo: normalized.photo || DEFAULT_STUDENT_PHOTO,
     });
     setIsAddModalOpen(false);
     setIsEditModalOpen(true);
@@ -225,6 +230,55 @@ export const StudentManagement = () => {
     }));
   };
 
+  const handlePhotoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select a valid image file (JPG, PNG, WEBP).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image is too large. Please choose an image under 5 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result;
+      if (typeof dataUrl !== 'string') return;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 320;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const width = Math.max(1, Math.round(img.width * scale));
+          const height = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressed = canvas.toDataURL('image/jpeg', 0.82);
+            setFormData((prev) => ({ ...prev, photo: compressed }));
+            return;
+          }
+        } catch {
+          // Fall back to original data URL if canvas fails
+        }
+        setFormData((prev) => ({ ...prev, photo: dataUrl }));
+      };
+      img.onerror = () => {
+        setFormData((prev) => ({ ...prev, photo: dataUrl }));
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const handleSaveStudent = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -243,6 +297,7 @@ export const StudentManagement = () => {
       pickupAddress: formData.pickupAddress.trim(),
       pickupTimeExpected: formData.pickupTimeExpected.trim() || '07:20 AM',
       status: formData.status || 'Waiting for Pickup',
+      photo: formData.photo?.trim() || DEFAULT_STUDENT_PHOTO,
     };
 
     try {
@@ -278,7 +333,7 @@ export const StudentManagement = () => {
           const newStudent = normalizeStudent({
             ...payload,
             id: `std_${Date.now()}`,
-            photo: 'https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?auto=format&fit=crop&q=80&w=200',
+            photo: payload.photo || DEFAULT_STUDENT_PHOTO,
             pickupCoords: { lat: 27.8485, lng: 69.2735 },
           });
           const updatedList = [...students, newStudent];
@@ -414,8 +469,9 @@ export const StudentManagement = () => {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <img
-                          src={student.photo}
+                          src={student.photo || DEFAULT_STUDENT_PHOTO}
                           alt={student.name}
+                          onError={(e) => { e.currentTarget.src = DEFAULT_STUDENT_PHOTO; }}
                           className="w-8 h-8 rounded-xl object-cover border border-slate-200"
                         />
                         <span className="font-bold text-slate-800">{student.name}</span>
@@ -475,6 +531,55 @@ export const StudentManagement = () => {
         title={isEditModalOpen ? 'Edit Student Record' : 'Enroll New Student'}
       >
         <form onSubmit={handleSaveStudent} className="space-y-4 text-xs">
+          {/* Student Profile Photo Upload / URL */}
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3.5">
+            <img
+              src={formData.photo || DEFAULT_STUDENT_PHOTO}
+              alt="Student preview"
+              onError={(e) => { e.currentTarget.src = DEFAULT_STUDENT_PHOTO; }}
+              className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shadow-xs shrink-0 bg-white"
+            />
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="font-bold text-slate-700">Student Profile Photo</label>
+                <div className="flex items-center gap-1.5">
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer transition-colors">
+                    <Upload className="w-3 h-3" />
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                  {formData.photo && formData.photo !== DEFAULT_STUDENT_PHOTO && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, photo: DEFAULT_STUDENT_PHOTO }))}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-semibold"
+                      title="Reset to default avatar"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                type="text"
+                value={formData.photo?.startsWith('data:image/') ? '' : (formData.photo || '')}
+                onChange={(e) => setFormData((prev) => ({ ...prev, photo: e.target.value }))}
+                className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-600 text-[11px]"
+                placeholder={
+                  formData.photo?.startsWith('data:image/')
+                    ? 'Uploaded image ready (or paste image URL to replace)'
+                    : 'Paste image URL or click Upload Photo'
+                }
+              />
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 mb-1">Student Full Name</label>

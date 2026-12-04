@@ -4,10 +4,17 @@ import User from '../models/User.js';
 import Van from '../models/Van.js';
 
 const isValidObjectId = (val) => Boolean(val && mongoose.Types.ObjectId.isValid(val));
+const DEFAULT_STUDENT_PHOTO =
+  'https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?auto=format&fit=crop&q=80&w=200';
 
 // Resolve parentId and vanId/routeId cleanly from form inputs
 const resolveStudentRelations = async (body) => {
   const payload = { ...body };
+
+  if (payload.photo !== undefined) {
+    const trimmedPhoto = typeof payload.photo === 'string' ? payload.photo.trim() : '';
+    payload.photo = trimmedPhoto || DEFAULT_STUDENT_PHOTO;
+  }
 
   // 1. Resolve Parent User
   if (isValidObjectId(payload.parentId)) {
