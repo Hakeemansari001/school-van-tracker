@@ -1,59 +1,98 @@
 import Attendance from '../models/Attendance.js';
 import Student from '../models/Student.js';
 
+const parseLocalDateBounds = (dateStr) => {
+  if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) {
+    const [y, m, d] = dateStr.trim().split('-').map(Number);
+    const start = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const end = new Date(y, m - 1, d + 1, 0, 0, 0, 0);
+    return { start, end };
+  }
+  const base = dateStr ? new Date(dateStr) : new Date();
+  const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 0, 0, 0, 0);
+  const end = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1, 0, 0, 0, 0);
+  return { start, end };
+};
+
+const isSameLocalDay = (d1, d2) =>
+  d1.getFullYear() === d2.getFullYear() &&
+  d1.getMonth() === d2.getMonth() &&
+  d1.getDate() === d2.getDate();
+
 // @desc    Record or update student attendance
 // @route   POST /api/attendance
 // @access  Private (Driver / Admin)
 export const markAttendance = async (req, res, next) => {
   try {
-    const { studentId, tripId, vanId, status } = req.body;
+    const { studentId, tripId, vanId, status, date } = req.body;
 
     if (!studentId || !status) {
       return res.status(400).json({ success: false, message: 'Student ID and status are required.' });
     }
 
-    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const studentDoc = await Student.findById(studentId);
+    if (!studentDoc) {
+      return res.status(404).json({ success: false, message: 'Student not found.' });
+    }
 
-    // Find existing attendance for today
+    const resolvedVanId = vanId || studentDoc.vanId || undefined;
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const { start: dayStart, end: dayEnd } = parseLocalDateBounds(date);
+    const today = new Date();
+    const recordDate = isSameLocalDay(dayStart, today) ? new Date() : new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate(), 12, 0, 0);
+
+    // Find existing attendance for target date
     let record = await Attendance.findOne({
       studentId,
-      date: { $gte: today },
+      date: { $gte: dayStart, $lt: dayEnd },
     });
 
     if (record) {
       record.status = status;
-      if (status === 'Picked Up' && !record.pickupTime) {
-        record.pickupTime = timeStr;
-      }
-      if (status === 'Dropped Off') {
+      if (status === 'Present') {
+        record.pickupTime = record.pickupTime || timeStr;
+        record.dropoffTime = null;
+      } else if (status === 'Picked Up') {
+        record.pickupTime = record.pickupTime || timeStr;
+        record.dropoffTime = null;
+      } else if (status === 'Dropped Off') {
         record.dropoffTime = timeStr;
+      } else if (status === 'Absent' || status === 'Waiting') {
+        record.pickupTime = null;
+        record.dropoffTime = null;
       }
       if (tripId) record.tripId = tripId;
-      if (vanId) record.vanId = vanId;
+      if (resolvedVanId) record.vanId = resolvedVanId;
       record.recordedBy = req.user._id;
       await record.save();
     } else {
       record = await Attendance.create({
         studentId,
         tripId,
-        vanId,
-        date: new Date(),
+        vanId: resolvedVanId,
+        date: recordDate,
         status,
-        pickupTime: status === 'Picked Up' ? timeStr : null,
+        pickupTime: status === 'Picked Up' || status === 'Present' ? timeStr : null,
         dropoffTime: status === 'Dropped Off' ? timeStr : null,
         recordedBy: req.user._id,
       });
     }
 
-    // Also update current status on Student model for fast parent queries
-    await Student.findByIdAndUpdate(studentId, { status });
+    // Update current live status on Student model when marking today's attendance
+    if (isSameLocalDay(dayStart, today)) {
+      const studentStatus = status === 'Waiting' ? 'Waiting for Pickup' : status;
+      await Student.findByIdAndUpdate(studentId, { status: studentStatus });
+    }
+
+    const populated = await Attendance.findById(record._id)
+      .populate('studentId', 'name studentId class section photo vanPlate')
+      .populate('vanId', 'registrationNumber')
+      .populate('tripId');
 
     res.status(200).json({
       success: true,
       message: `Student status recorded as "${status}".`,
-      data: record,
+      data: populated,
     });
   } catch (error) {
     next(error);
@@ -68,11 +107,8 @@ export const getAttendance = async (req, res, next) => {
     const filter = {};
 
     if (req.query.date) {
-      const d = new Date(req.query.date);
-      d.setHours(0, 0, 0, 0);
-      const nextDay = new Date(d);
-      nextDay.setDate(d.getDate() + 1);
-      filter.date = { $gte: d, $lt: nextDay };
+      const { start, end } = parseLocalDateBounds(req.query.date);
+      filter.date = { $gte: start, $lt: end };
     }
 
     if (req.query.studentId) {
@@ -88,7 +124,7 @@ export const getAttendance = async (req, res, next) => {
     }
 
     const records = await Attendance.find(filter)
-      .populate('studentId', 'name studentId class section photo')
+      .populate('studentId', 'name studentId class section photo vanPlate')
       .populate('vanId', 'registrationNumber')
       .populate('tripId')
       .sort({ date: -1 });

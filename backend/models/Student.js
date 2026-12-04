@@ -74,6 +74,7 @@ const studentSchema = new mongoose.Schema(
       enum: [
         'Waiting for Pickup',
         'Van Approaching',
+        'Present',
         'Picked Up',
         'On The Way',
         'Arrived at School',

@@ -28,7 +28,7 @@ const attendanceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Picked Up', 'Dropped Off', 'Absent', 'Waiting'],
+      enum: ['Present', 'Picked Up', 'Dropped Off', 'Absent', 'Waiting'],
       default: 'Waiting',
       required: true,
     },
