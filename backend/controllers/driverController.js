@@ -1,5 +1,26 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Van from '../models/Van.js';
+
+const isValidObjectId = (val) => Boolean(val && mongoose.Types.ObjectId.isValid(val));
+
+const resolveVanRelation = async (assignedVanId, assignedVan) => {
+  if (isValidObjectId(assignedVanId)) {
+    const vanDoc = await Van.findById(assignedVanId);
+    if (vanDoc) {
+      return { vanId: vanDoc._id, routeId: vanDoc.routeId || undefined };
+    }
+  }
+
+  if (assignedVan && typeof assignedVan === 'string' && assignedVan.trim() && assignedVan !== 'Unassigned') {
+    const vanDoc = await Van.findOne({ registrationNumber: assignedVan.trim().toUpperCase() });
+    if (vanDoc) {
+      return { vanId: vanDoc._id, routeId: vanDoc.routeId || undefined };
+    }
+  }
+
+  return { vanId: undefined, routeId: undefined };
+};
 
 // @desc    Get all drivers
 // @route   GET /api/drivers
@@ -44,28 +65,59 @@ export const getDriverById = async (req, res, next) => {
 // @access  Private (Admin)
 export const createDriver = async (req, res, next) => {
   try {
-    const { name, email, password, phone, licenseNumber, assignedVanId } = req.body;
+    const {
+      name,
+      email,
+      password,
+      phone,
+      licenseNumber,
+      assignedVanId,
+      assignedVan,
+      status,
+      isActive,
+      rating,
+      profileImage,
+    } = req.body;
 
-    const userExists = await User.findOne({ email });
+    const normalizedEmail = email?.toLowerCase().trim();
+    if (!normalizedEmail) {
+      return res.status(400).json({ success: false, message: 'Email address is required.' });
+    }
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ success: false, message: 'User with this email already exists.' });
     }
 
+    const { vanId: resolvedVanId, routeId: resolvedRouteId } = await resolveVanRelation(assignedVanId, assignedVan);
+    const activeFlag = typeof isActive === 'boolean' ? isActive : status !== 'Inactive';
+
     const driver = await User.create({
-      name,
-      email,
-      password: password || 'Driver@123',
-      phone,
+      name: name?.trim(),
+      email: normalizedEmail,
+      password: password?.trim() || 'Driver@123',
+      phone: phone?.trim(),
       role: 'driver',
-      licenseNumber,
-      assignedVanId,
+      licenseNumber: licenseNumber?.trim(),
+      assignedVanId: resolvedVanId,
+      assignedRouteId: resolvedRouteId,
+      isActive: activeFlag,
+      ...(rating !== undefined ? { rating: Number(rating) } : {}),
+      ...(profileImage ? { profileImage } : {}),
     });
 
-    if (assignedVanId) {
-      await Van.findByIdAndUpdate(assignedVanId, { driverId: driver._id, driverName: driver.name });
+    if (resolvedVanId) {
+      await User.updateMany(
+        { _id: { $ne: driver._id }, role: 'driver', assignedVanId: resolvedVanId },
+        { $unset: { assignedVanId: 1, assignedRouteId: 1 } }
+      );
+      await Van.findByIdAndUpdate(resolvedVanId, { driverId: driver._id, driverName: driver.name });
     }
 
-    res.status(201).json({ success: true, data: driver });
+    const populatedDriver = await User.findById(driver._id)
+      .populate('assignedVanId', 'registrationNumber model capacity')
+      .populate('assignedRouteId', 'routeName');
+
+    res.status(201).json({ success: true, data: populatedDriver });
   } catch (error) {
     next(error);
   }
@@ -78,19 +130,85 @@ export const updateDriver = async (req, res, next) => {
   try {
     const updates = { ...req.body };
     delete updates.password; // Use updatepassword endpoint
+    delete updates.role;
+    delete updates._id;
+    delete updates.id;
+
+    if (updates.email) {
+      updates.email = updates.email.toLowerCase().trim();
+      const duplicate = await User.findOne({ email: updates.email, _id: { $ne: req.params.id } });
+      if (duplicate) {
+        return res.status(400).json({ success: false, message: 'User with this email already exists.' });
+      }
+    }
+
+    if (updates.status !== undefined) {
+      updates.isActive = updates.status !== 'Inactive';
+      delete updates.status;
+    }
+
+    const unsetFields = {};
+    const hasVanChange = req.body.assignedVanId !== undefined || req.body.assignedVan !== undefined;
+    const explicitlyUnassigned =
+      req.body.assignedVan === 'Unassigned' ||
+      ((req.body.assignedVanId === '' || req.body.assignedVanId === null) && !req.body.assignedVan);
+
+    if (hasVanChange) {
+      if (explicitlyUnassigned) {
+        delete updates.assignedVanId;
+        delete updates.assignedRouteId;
+        unsetFields.assignedVanId = 1;
+        unsetFields.assignedRouteId = 1;
+      } else {
+        const { vanId: resolvedVanId, routeId: resolvedRouteId } = await resolveVanRelation(
+          req.body.assignedVanId,
+          req.body.assignedVan
+        );
+        if (resolvedVanId) {
+          updates.assignedVanId = resolvedVanId;
+          if (resolvedRouteId) {
+            updates.assignedRouteId = resolvedRouteId;
+          }
+        } else {
+          delete updates.assignedVanId;
+        }
+      }
+    }
+    delete updates.assignedVan;
+
+    const updateQuery = Object.keys(unsetFields).length > 0
+      ? { $set: updates, $unset: unsetFields }
+      : updates;
 
     const driver = await User.findOneAndUpdate(
       { _id: req.params.id, role: 'driver' },
-      updates,
+      updateQuery,
       { new: true, runValidators: true }
-    );
+    )
+      .populate('assignedVanId', 'registrationNumber model capacity')
+      .populate('assignedRouteId', 'routeName');
 
     if (!driver) {
       return res.status(404).json({ success: false, message: 'Driver not found.' });
     }
 
-    if (req.body.assignedVanId) {
-      await Van.findByIdAndUpdate(req.body.assignedVanId, { driverId: driver._id, driverName: driver.name });
+    if (explicitlyUnassigned) {
+      await Van.updateMany({ driverId: driver._id }, { $unset: { driverId: 1, driverName: 1 } });
+    } else if (driver.assignedVanId) {
+      await User.updateMany(
+        { _id: { $ne: driver._id }, role: 'driver', assignedVanId: driver.assignedVanId._id },
+        { $unset: { assignedVanId: 1, assignedRouteId: 1 } }
+      );
+      await Van.updateMany(
+        { driverId: driver._id, _id: { $ne: driver.assignedVanId._id } },
+        { $unset: { driverId: 1, driverName: 1 } }
+      );
+      await Van.findByIdAndUpdate(driver.assignedVanId._id, {
+        driverId: driver._id,
+        driverName: driver.name,
+      });
+    } else if (req.body.name) {
+      await Van.updateMany({ driverId: driver._id }, { driverName: driver.name });
     }
 
     res.status(200).json({ success: true, data: driver });

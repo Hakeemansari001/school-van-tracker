@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
 import ConfirmationDialog from '../../components/common/ConfirmationDialog';
+import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { DEMO_STUDENTS, DEMO_VANS, DEMO_PARENTS } from '../../services/mockData';
 
@@ -58,6 +59,7 @@ const saveStoredLocalStudents = (list) => {
 };
 
 export const StudentManagement = () => {
+  const { token, authReady } = useAuth();
   const [students, setStudents] = useState([]);
   const [vans, setVans] = useState(DEMO_VANS);
   const [parents, setParents] = useState(DEMO_PARENTS);
@@ -121,8 +123,9 @@ export const StudentManagement = () => {
   }, []);
 
   useEffect(() => {
+    if (!authReady) return;
     loadData();
-  }, [loadData]);
+  }, [loadData, authReady, token]);
 
   const filteredStudents = students.filter((s) =>
     (s.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
