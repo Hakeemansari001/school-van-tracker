@@ -1,7 +1,14 @@
 import Trip from '../models/Trip.js';
 import Van from '../models/Van.js';
 import User from '../models/User.js';
+import Route from '../models/Route.js';
 import Notification from '../models/Notification.js';
+
+const populateTripQuery = (query) =>
+  query
+    .populate('vanId', 'registrationNumber model capacity fuelLevel status lastMaintenance insuranceExpiry')
+    .populate('driverId', 'name phone email licenseNumber rating')
+    .populate('routeId', 'routeName schoolLocation pickupPoints pathCoordinates totalDistance estimatedDuration');
 
 // @desc    Get all trips (or active trips)
 // @route   GET /api/trips
@@ -19,11 +26,7 @@ export const getTrips = async (req, res, next) => {
       filter.driverId = req.user._id;
     }
 
-    const trips = await Trip.find(filter)
-      .populate('vanId', 'registrationNumber model capacity')
-      .populate('driverId', 'name phone')
-      .populate('routeId', 'routeName schoolLocation pickupPoints')
-      .sort({ startTime: -1 });
+    const trips = await populateTripQuery(Trip.find(filter)).sort({ startTime: -1 });
 
     res.status(200).json({ success: true, count: trips.length, data: trips });
   } catch (error) {
@@ -57,7 +60,26 @@ export const getTripById = async (req, res, next) => {
 export const startTrip = async (req, res, next) => {
   try {
     const driver = req.user;
-    if (!driver.assignedVanId || !driver.assignedRouteId) {
+    let vanId = driver.assignedVanId;
+    let routeId = driver.assignedRouteId;
+
+    if (vanId && !routeId) {
+      const vanDoc = await Van.findById(vanId).select('routeId');
+      if (vanDoc?.routeId) routeId = vanDoc.routeId;
+    }
+    if (!vanId) {
+      const vanDoc = await Van.findOne({ driverId: driver._id }).select('_id routeId');
+      if (vanDoc) {
+        vanId = vanDoc._id;
+        if (!routeId && vanDoc.routeId) routeId = vanDoc.routeId;
+      }
+    }
+    if (!routeId) {
+      const routeDoc = await Route.findOne({ assignedDriver: driver._id }).select('_id');
+      if (routeDoc) routeId = routeDoc._id;
+    }
+
+    if (!vanId || !routeId) {
       return res.status(400).json({
         success: false,
         message: 'Driver is not currently assigned to a van or route. Contact admin.',
@@ -65,12 +87,18 @@ export const startTrip = async (req, res, next) => {
     }
 
     // Check if an active trip already exists for this driver
-    const existingTrip = await Trip.findOne({
-      driverId: driver._id,
-      status: { $in: ['In Progress', 'Paused'] },
-    });
+    const existingTrip = await populateTripQuery(
+      Trip.findOne({
+        driverId: driver._id,
+        status: { $in: ['In Progress', 'Paused'] },
+      })
+    );
 
     if (existingTrip) {
+      if (existingTrip.status === 'Paused') {
+        existingTrip.status = 'In Progress';
+        await existingTrip.save();
+      }
       return res.status(200).json({
         success: true,
         message: 'Active trip resumed.',
@@ -78,15 +106,26 @@ export const startTrip = async (req, res, next) => {
       });
     }
 
+    const routeDoc = await Route.findById(routeId);
+    const defaultLat = routeDoc?.schoolLocation?.lat || 27.84176;
+    const defaultLng = routeDoc?.schoolLocation?.lng || 69.268575;
+
+    if (routeDoc && Array.isArray(routeDoc.pickupPoints)) {
+      routeDoc.pickupPoints.forEach((pt) => {
+        pt.completed = false;
+      });
+      await routeDoc.save();
+    }
+
     const trip = await Trip.create({
-      vanId: driver.assignedVanId,
+      vanId,
       driverId: driver._id,
-      routeId: driver.assignedRouteId,
+      routeId,
       status: 'In Progress',
       startTime: new Date(),
       currentLocation: req.body.initialLocation || {
-        lat: 33.6844,
-        lng: 73.0479,
+        lat: defaultLat,
+        lng: defaultLng,
         speed: 0,
         heading: 0,
         accuracy: 5,
@@ -98,12 +137,14 @@ export const startTrip = async (req, res, next) => {
     await Notification.create({
       recipientRole: 'all',
       title: 'School Van Trip Commenced',
-      message: `Van has started its morning route run.`,
+      message: `${driver.name} has started the route run (${routeDoc?.routeName || 'School Van Route'}).`,
       type: 'info',
       relatedTripId: trip._id,
     });
 
-    res.status(201).json({ success: true, message: 'Trip started successfully.', data: trip });
+    const populatedTrip = await populateTripQuery(Trip.findById(trip._id));
+
+    res.status(201).json({ success: true, message: 'Trip started successfully.', data: populatedTrip });
   } catch (error) {
     next(error);
   }
@@ -111,7 +152,7 @@ export const startTrip = async (req, res, next) => {
 
 // @desc    Update trip status (Pause, Resume, End)
 // @route   PUT /api/trips/:id/status
-// @access  Private (Driver only)
+// @access  Private (Driver / Admin)
 export const updateTripStatus = async (req, res, next) => {
   try {
     const { status } = req.body;
@@ -135,7 +176,9 @@ export const updateTripStatus = async (req, res, next) => {
     }
     await trip.save();
 
-    res.status(200).json({ success: true, message: `Trip status updated to ${status}.`, data: trip });
+    const populatedTrip = await populateTripQuery(Trip.findById(trip._id));
+
+    res.status(200).json({ success: true, message: `Trip status updated to ${status}.`, data: populatedTrip });
   } catch (error) {
     next(error);
   }

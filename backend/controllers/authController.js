@@ -69,6 +69,8 @@ export const login = async (req, res, next) => {
         profileImage: user.profileImage,
         licenseNumber: user.licenseNumber,
         assignedVanId: user.assignedVanId,
+        assignedRouteId: user.assignedRouteId,
+        rating: user.rating,
       },
     });
   } catch (error) {

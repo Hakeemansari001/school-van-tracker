@@ -4,6 +4,7 @@ import {
   getRouteById,
   createRoute,
   updateRoute,
+  toggleRouteStop,
   deleteRoute,
 } from '../controllers/routeController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -17,6 +18,8 @@ router
   .route('/')
   .get(getRoutes)
   .post(authorize('admin'), createRoute);
+
+router.put('/:id/stops/:stopIndex', authorize('driver', 'admin'), toggleRouteStop);
 
 router
   .route('/:id')
