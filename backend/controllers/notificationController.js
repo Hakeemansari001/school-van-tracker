@@ -48,6 +48,29 @@ export const createNotification = async (req, res, next) => {
   }
 };
 
+// @desc    Send SOS distress notification (when driver has no active trip)
+// @route   POST /api/notifications/sos
+// @access  Private (Driver / Admin)
+export const createDriverSosNotification = async (req, res, next) => {
+  try {
+    const { reason, note, vanPlate, coords } = req.body;
+    const details = note?.trim() ? `${reason || 'Emergency Distress'} — ${note.trim()}` : reason || 'Emergency Distress';
+    const latStr = coords?.lat !== undefined ? Number(coords.lat).toFixed(4) : '27.8740';
+    const lngStr = coords?.lng !== undefined ? Number(coords.lng).toFixed(4) : '69.2925';
+
+    const notification = await Notification.create({
+      recipientRole: 'admin',
+      title: `EMERGENCY SOS ALERT (${vanPlate || 'Assigned Van'})`,
+      message: `${req.user.name} triggered SOS: "${details}" at [${latStr}, ${lngStr}].`,
+      type: 'danger',
+    });
+
+    res.status(201).json({ success: true, data: notification });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Mark notification as read
 // @route   PUT /api/notifications/:id/read
 // @access  Private

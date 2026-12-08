@@ -132,6 +132,15 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUser = useCallback((updates) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = typeof updates === 'function' ? updates(prev) : { ...prev, ...updates };
+      localStorage.setItem('school_van_user', JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -141,7 +150,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, authReady, login, loginWithCredentials, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, token, authReady, login, loginWithCredentials, updateUser, logout, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );

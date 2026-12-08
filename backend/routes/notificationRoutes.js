@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getNotifications,
   createNotification,
+  createDriverSosNotification,
   markNotificationRead,
   deleteNotification,
 } from '../controllers/notificationController.js';
@@ -17,6 +18,7 @@ router
   .get(getNotifications)
   .post(authorize('admin'), createNotification);
 
+router.post('/sos', authorize('driver', 'admin'), createDriverSosNotification);
 router.put('/:id/read', markNotificationRead);
 router.delete('/:id', authorize('admin'), deleteNotification);
 

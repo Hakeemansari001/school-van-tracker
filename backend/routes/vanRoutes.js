@@ -4,6 +4,7 @@ import {
   getVanById,
   createVan,
   updateVan,
+  updateVanDriverStatus,
   deleteVan,
 } from '../controllers/vanController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -17,6 +18,8 @@ router
   .route('/')
   .get(getVans)
   .post(authorize('admin'), createVan);
+
+router.put('/:id/driver-status', authorize('driver', 'admin'), updateVanDriverStatus);
 
 router
   .route('/:id')

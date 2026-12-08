@@ -189,18 +189,31 @@ export const updateTripStatus = async (req, res, next) => {
 // @access  Private (Driver only)
 export const triggerEmergencySOS = async (req, res, next) => {
   try {
-    const { reason, coords } = req.body;
+    const { reason, note, coords } = req.body;
     const trip = await Trip.findById(req.params.id);
 
     if (!trip) {
       return res.status(404).json({ success: false, message: 'Trip not found.' });
     }
 
+    if (req.user.role === 'driver' && trip.driverId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Not authorized to trigger SOS for this trip.' });
+    }
+
+    const combinedReason = note?.trim()
+      ? `${reason || 'Emergency Distress Signal'} — ${note.trim()}`
+      : reason || 'Emergency Distress Signal';
+
+    const sosCoords = {
+      lat: coords?.lat ?? trip.currentLocation?.lat ?? 27.874,
+      lng: coords?.lng ?? trip.currentLocation?.lng ?? 69.2925,
+    };
+
     trip.emergencyAlert = {
       isTriggered: true,
-      reason: reason || 'Emergency Distress Signal',
+      reason: combinedReason,
       timestamp: new Date(),
-      coords: coords || { lat: trip.currentLocation.lat, lng: trip.currentLocation.lng },
+      coords: sosCoords,
     };
     await trip.save();
 
@@ -208,15 +221,60 @@ export const triggerEmergencySOS = async (req, res, next) => {
     await Notification.create({
       recipientRole: 'admin',
       title: 'EMERGENCY SOS ALERT',
-      message: `Van driver reported: "${reason || 'Emergency incident'}" at coordinates [${trip.currentLocation.lat}, ${trip.currentLocation.lng}].`,
+      message: `${req.user.name} reported: "${combinedReason}" at coordinates [${sosCoords.lat.toFixed(4)}, ${sosCoords.lng.toFixed(4)}].`,
       type: 'danger',
       relatedTripId: trip._id,
     });
 
+    const populatedTrip = await populateTripQuery(Trip.findById(trip._id));
+
     res.status(200).json({
       success: true,
       message: 'Emergency SOS alert recorded and dispatched to admin.',
-      data: trip,
+      data: populatedTrip,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Resolve/clear emergency SOS on trip
+// @route   PUT /api/trips/:id/sos/resolve
+// @access  Private (Driver / Admin)
+export const resolveEmergencySOS = async (req, res, next) => {
+  try {
+    const trip = await Trip.findById(req.params.id);
+
+    if (!trip) {
+      return res.status(404).json({ success: false, message: 'Trip not found.' });
+    }
+
+    if (req.user.role === 'driver' && trip.driverId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Not authorized to resolve SOS for this trip.' });
+    }
+
+    trip.emergencyAlert = {
+      isTriggered: false,
+      reason: trip.emergencyAlert?.reason || '',
+      timestamp: new Date(),
+      coords: trip.emergencyAlert?.coords || trip.currentLocation,
+    };
+    await trip.save();
+
+    await Notification.create({
+      recipientRole: 'admin',
+      title: 'Emergency SOS Resolved',
+      message: `${req.user.name} marked the emergency SOS alert as resolved.`,
+      type: 'success',
+      relatedTripId: trip._id,
+    });
+
+    const populatedTrip = await populateTripQuery(Trip.findById(trip._id));
+
+    res.status(200).json({
+      success: true,
+      message: 'Emergency SOS cleared.',
+      data: populatedTrip,
     });
   } catch (error) {
     next(error);

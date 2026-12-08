@@ -128,7 +128,18 @@ export const createDriver = async (req, res, next) => {
 // @access  Private (Admin / Driver self for phone)
 export const updateDriver = async (req, res, next) => {
   try {
-    const updates = { ...req.body };
+    if (req.user.role === 'driver' && req.params.id !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Drivers can only update their own profile.' });
+    }
+
+    const updates =
+      req.user.role === 'driver'
+        ? {
+            ...(req.body.phone !== undefined ? { phone: String(req.body.phone).trim() } : {}),
+            ...(req.body.profileImage !== undefined ? { profileImage: String(req.body.profileImage).trim() } : {}),
+          }
+        : { ...req.body };
+
     delete updates.password; // Use updatepassword endpoint
     delete updates.role;
     delete updates._id;

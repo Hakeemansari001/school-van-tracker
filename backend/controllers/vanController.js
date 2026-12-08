@@ -194,3 +194,40 @@ export const deleteVan = async (req, res, next) => {
     next(error);
   }
 };
+
+// @desc    Allow assigned driver to update van fuel level / road status
+// @route   PUT /api/vans/:id/driver-status
+// @access  Private (Driver / Admin)
+export const updateVanDriverStatus = async (req, res, next) => {
+  try {
+    const van = await Van.findById(req.params.id);
+    if (!van) {
+      return res.status(404).json({ success: false, message: 'Van not found.' });
+    }
+
+    if (
+      req.user.role === 'driver' &&
+      van.driverId?.toString() !== req.user._id.toString() &&
+      req.user.assignedVanId?.toString() !== van._id.toString()
+    ) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update this vehicle.' });
+    }
+
+    if (req.body.fuelLevel !== undefined) {
+      van.fuelLevel = String(req.body.fuelLevel).trim();
+    }
+    if (req.body.status && ['active', 'maintenance'].includes(req.body.status)) {
+      van.status = req.body.status;
+    }
+
+    await van.save();
+
+    const populatedVan = await Van.findById(van._id)
+      .populate('driverId', 'name phone email licenseNumber')
+      .populate('routeId', 'routeName totalDistance estimatedDuration');
+
+    res.status(200).json({ success: true, data: populatedVan });
+  } catch (error) {
+    next(error);
+  }
+};
